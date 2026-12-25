@@ -50,12 +50,12 @@ jobs:
           echo "Bulunan hedef: $TARGET"
 
       - name: NuGet paketlerini yükle
-        shell: bash
+        shell: pwsh
         run: nuget restore "${{ steps.find_proj.outputs.target }}"
 
       - name: Projeyi derle (Release)
-        shell: bash
-        run: msbuild "${{ steps.find_proj.outputs.target }}" /p:Configuration=Release /p:OutDir="$(pwd)/publish/" /m
+        shell: pwsh
+        run: msbuild "${{ steps.find_proj.outputs.target }}" /p:Configuration=Release /p:OutDir="$env:GITHUB_WORKSPACE\publish\" /m
 
       - name: Derlenen dosyaları artifact olarak yükle
         uses: actions/upload-artifact@v7
