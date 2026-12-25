@@ -23,17 +23,25 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Zip arşivi varsa aç
+        shell: bash
+        run: |
+          if [ -f "./Master.zip" ]; then
+            rm -rf ./extracted
+            unzip -q -o ./Master.zip -d ./extracted
+          fi
+
       - name: Çözüm veya proje dosyasını otomatik bul
         id: find_proj
         shell: bash
         run: |
-          TARGET=$(find . -maxdepth 5 \( -name "*.sln" -o -name "*.slnx" \) | sort | head -n 1)
+          TARGET=$(find . -maxdepth 6 \( -name "*.sln" -o -name "*.slnx" \) | sort | head -n 1)
           if [ -z "$TARGET" ]; then
-            TARGET=$(find . -maxdepth 5 -name "*.csproj" | sort | head -n 1)
+            TARGET=$(find . -maxdepth 6 -name "*.csproj" | sort | head -n 1)
           fi
           if [ -z "$TARGET" ]; then
-            echo "Depoda .sln, .slnx veya .csproj bulunamadı. Mevcut dosyalar:"
-            find . -maxdepth 3 -not -path '*/.git*'
+            echo "Arşiv açıldıktan sonra da .sln, .slnx veya .csproj bulunamadı:"
+            find . -maxdepth 4 -not -path '*/.git*'
             exit 1
           fi
           echo "target=$TARGET" >> "$GITHUB_OUTPUT"
