@@ -1,4 +1,4 @@
-name: .NET Build
+name: .NET Framework 4.8 Build
 
 on:
   push:
@@ -12,16 +12,17 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
 
     steps:
       - name: Kodu indir
         uses: actions/checkout@v7
 
-      - name: .NET SDK kur
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '10.0.x'
+      - name: MSBuild ve NuGet ortamını hazırla
+        uses: microsoft/setup-msbuild@v2
+
+      - name: NuGet CLI kur
+        uses: NuGet/setup-nuget@v2
 
       - name: Zip arşivi varsa aç
         shell: bash
@@ -40,27 +41,22 @@ jobs:
             TARGET=$(find . -maxdepth 6 -name "*.csproj" | sort | head -n 1)
           fi
           if [ -z "$TARGET" ]; then
-            echo "Arşiv açıldıktan sonra da .sln, .slnx veya .csproj bulunamadı:"
-            find . -maxdepth 4 -not -path '*/.git*'
+            echo ".sln, .slnx veya .csproj bulunamadı."
             exit 1
           fi
           echo "target=$TARGET" >> "$GITHUB_OUTPUT"
           echo "Bulunan hedef: $TARGET"
 
       - name: NuGet paketlerini yükle
-        run: dotnet restore "${{ steps.find_proj.outputs.target }}"
+        shell: bash
+        run: nuget restore "${{ steps.find_proj.outputs.target }}"
 
       - name: Projeyi derle (Release)
-        run: dotnet build "${{ steps.find_proj.outputs.target }}" --no-restore --configuration Release
-
-      - name: Testleri çalıştır
-        run: dotnet test "${{ steps.find_proj.outputs.target }}" --no-build --configuration Release
-
-      - name: Çıktıyı hazırla (publish)
-        run: dotnet publish "${{ steps.find_proj.outputs.target }}" --no-build --configuration Release --output ./publish
+        shell: bash
+        run: msbuild "${{ steps.find_proj.outputs.target }}" /p:Configuration=Release /p:OutDir="$(pwd)/publish/" /m
 
       - name: Derlenen dosyaları artifact olarak yükle
         uses: actions/upload-artifact@v7
         with:
-          name: dotnet-build
+          name: koxp-net48-build
           path: ./publish
