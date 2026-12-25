@@ -22,19 +22,34 @@ jobs:
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-          cache: false
+
+      - name: Çözüm veya proje dosyasını otomatik bul
+        id: find_proj
+        shell: bash
+        run: |
+          TARGET=$(find . -maxdepth 5 \( -name "*.sln" -o -name "*.slnx" \) | sort | head -n 1)
+          if [ -z "$TARGET" ]; then
+            TARGET=$(find . -maxdepth 5 -name "*.csproj" | sort | head -n 1)
+          fi
+          if [ -z "$TARGET" ]; then
+            echo "Depoda .sln, .slnx veya .csproj bulunamadı. Mevcut dosyalar:"
+            find . -maxdepth 3 -not -path '*/.git*'
+            exit 1
+          fi
+          echo "target=$TARGET" >> "$GITHUB_OUTPUT"
+          echo "Bulunan hedef: $TARGET"
 
       - name: NuGet paketlerini yükle
-        run: dotnet restore
+        run: dotnet restore "${{ steps.find_proj.outputs.target }}"
 
       - name: Projeyi derle (Release)
-        run: dotnet build --no-restore --configuration Release
+        run: dotnet build "${{ steps.find_proj.outputs.target }}" --no-restore --configuration Release
 
       - name: Testleri çalıştır
-        run: dotnet test --no-build --configuration Release
+        run: dotnet test "${{ steps.find_proj.outputs.target }}" --no-build --configuration Release
 
       - name: Çıktıyı hazırla (publish)
-        run: dotnet publish --no-build --configuration Release --output ./publish
+        run: dotnet publish "${{ steps.find_proj.outputs.target }}" --no-build --configuration Release --output ./publish
 
       - name: Derlenen dosyaları artifact olarak yükle
         uses: actions/upload-artifact@v7
