@@ -25,12 +25,14 @@ jobs:
         uses: NuGet/setup-nuget@v2
 
       - name: Zip arşivi varsa aç
-        shell: bash
+        shell: pwsh
         run: |
-          if [ -f "./Master.zip" ]; then
-            rm -rf ./extracted
-            unzip -q -o ./Master.zip -d ./extracted
-          fi
+          if (Test-Path ".\Master.zip") {
+            if (Test-Path ".\extracted") {
+              Remove-Item ".\extracted" -Recurse -Force
+            }
+            Expand-Archive -Path ".\Master.zip" -DestinationPath ".\extracted" -Force
+          }
 
       - name: Çözüm veya proje dosyasını otomatik bul
         id: find_proj
