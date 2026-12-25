@@ -1,42 +1,80 @@
 
-name: CSharp Windows EXE Build
+name: CSharp Auto EXE Builder
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
 
 jobs:
   build:
-    name: Build Windows EXE
     runs-on: windows-latest
 
     steps:
-      - name: Checkout source
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup .NET SDK
+      - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
 
-      - name: Restore dependencies
-        run: dotnet restore ./MyApp/MyApp.csproj
+      - name: Extract ZIP
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:GITHUB_WORKSPACE "Master.zip"
 
-      - name: Publish single-file EXE
-        run: >
-          dotnet publish ./MyApp/MyApp.csproj
-          -c Release
-          -r win-x64
-          --self-contained true
-          -p:PublishSingleFile=true
-          -p:IncludeNativeLibrariesForSelfExtract=true
-          -o ./publish
+          if (!(Test-Path $zip)) {
+            throw "Master.zip bulunamadi!"
+          }
 
-      - name: Upload EXE
+          $extract = Join-Path $env:GITHUB_WORKSPACE "source"
+
+          Expand-Archive -Path $zip -DestinationPath $extract -Force
+
+          Write-Host "ZIP basariyla acildi."
+
+      - name: Find CSharp Project
+        id: project
+        shell: pwsh
+        run: |
+          $projects = @(
+            Get-ChildItem "$env:GITHUB_WORKSPACE\source" `
+              -Filter "*.csproj" -Recurse
+          )
+
+          if ($projects.Count -eq 0) {
+            throw "CSProj dosyasi bulunamadi!"
+          }
+
+          if ($projects.Count -gt 1) {
+            $projects | ForEach-Object {
+              Write-Host $_.FullName
+            }
+            throw "Birden fazla CSProj bulundu. Ana proje secilmeli."
+          }
+
+          $path = $projects[0].FullName
+
+          "PROJECT_PATH=$path" >> $env:GITHUB_ENV
+
+          Write-Host "Proje bulundu: $path"
+
+      - name: Publish Single EXE
+        shell: pwsh
+        run: |
+          dotnet publish "$env:PROJECT_PATH" `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -o "$env:GITHUB_WORKSPACE\publish"
+
+      - name: Upload EXE Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CSharp-Windows-EXE
+          name: Master-Windows-x64-EXE
           path: publish/*.exe
           if-no-files-found: error
+          retention-days: 30
