@@ -3,18 +3,20 @@ name: CSharp Auto EXE Builder
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
   build:
+    name: Build Windows x64 EXE
     runs-on: windows-latest
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup .NET
+      - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -35,7 +37,6 @@ jobs:
           Write-Host "ZIP basariyla acildi."
 
       - name: Find CSharp Project
-        id: project
         shell: pwsh
         run: |
           $projects = @(
@@ -67,9 +68,29 @@ jobs:
             -c Release `
             -r win-x64 `
             --self-contained true `
+            -p:AllowUnsafeBlocks=true `
             -p:PublishSingleFile=true `
             -p:IncludeNativeLibrariesForSelfExtract=true `
             -o "$env:GITHUB_WORKSPACE\publish"
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Build islemi basarisiz!"
+          }
+
+      - name: Verify EXE
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "$env:GITHUB_WORKSPACE\publish" `
+            -Filter "*.exe" -File
+
+          if (!$exe) {
+            throw "EXE dosyasi olusturulamadi!"
+          }
+
+          Write-Host "Olusturulan EXE:"
+          $exe | ForEach-Object {
+            Write-Host "$($_.Name) - $($_.Length) bytes"
+          }
 
       - name: Upload EXE Artifact
         uses: actions/upload-artifact@v4
