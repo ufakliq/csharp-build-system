@@ -1,3 +1,4 @@
+```yaml
 name: .NET Framework 4.8 Build
 
 on:
@@ -39,26 +40,44 @@ jobs:
         shell: bash
         run: |
           TARGET=$(find . -maxdepth 6 \( -name "*.sln" -o -name "*.slnx" \) | sort | head -n 1)
+
           if [ -z "$TARGET" ]; then
             TARGET=$(find . -maxdepth 6 -name "*.csproj" | sort | head -n 1)
           fi
+
           if [ -z "$TARGET" ]; then
             echo ".sln, .slnx veya .csproj bulunamadı."
             exit 1
           fi
+
           echo "target=$TARGET" >> "$GITHUB_OUTPUT"
           echo "Bulunan hedef: $TARGET"
 
       - name: NuGet paketlerini yükle
         shell: pwsh
-        run: nuget restore "${{ steps.find_proj.outputs.target }}"
+        run: |
+          nuget restore "${{ steps.find_proj.outputs.target }}"
+          if ($LASTEXITCODE -ne 0) {
+            throw "NuGet restore başarısız oldu."
+          }
 
       - name: Projeyi derle (Release)
         shell: pwsh
-        run: msbuild "${{ steps.find_proj.outputs.target }}" /p:Configuration=Release /p:OutDir="$env:GITHUB_WORKSPACE\publish\" /m
+        run: |
+          msbuild "${{ steps.find_proj.outputs.target }}" `
+            /p:Configuration=Release `
+            /p:AllowUnsafeBlocks=true `
+            /p:OutDir="$env:GITHUB_WORKSPACE\publish\\" `
+            /m
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "MSBuild derlemesi başarısız oldu."
+          }
 
       - name: Derlenen dosyaları artifact olarak yükle
         uses: actions/upload-artifact@v7
         with:
           name: koxp-net48-build
           path: ./publish
+          if-no-files-found: error
+```
