@@ -79,4 +79,3 @@ jobs:
           name: koxp-net48-build
           path: ./publish
           if-no-files-found: error
-```
